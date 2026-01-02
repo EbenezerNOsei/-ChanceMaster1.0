@@ -1,0 +1,191 @@
+import random
+import json
+import datetime
+import os
+
+HISTORY_FILE = "run_history.json"
+
+
+def clear():
+    print("\n" + "-" * 60 + "\n")
+
+
+def get_goal():
+    print("LifeOutcome Engine")
+    print("Predicting outcomes through logic & probability\n")
+    return input("Enter your goal (free text): ").strip()
+
+
+def generate_factors(goal):
+    base_factors = [
+        "Time availability",
+        "Skill readiness",
+        "Consistency",
+        "Motivation",
+        "Stress management",
+        "Resources",
+        "Environment",
+        "External constraints",
+        "Feedback loop",
+        "Risk exposure",
+        "Planning quality",
+        "Discipline"
+    ]
+
+    random.shuffle(base_factors)
+    return base_factors[:random.randint(6, 10)]
+
+
+def choose_factors(factors):
+    print("\nGenerated factors related to your goal:\n")
+    for i, f in enumerate(factors, 1):
+        print(f"{i}. {f}")
+
+    print("\nYou may remove any factors you think are irrelevant.")
+    print("Enter numbers separated by commas, or press ENTER to keep all.")
+
+    remove = input("Remove factors: ").strip()
+    if not remove:
+        return factors
+
+    remove_indices = set(int(i) - 1 for i in remove.split(",") if i.strip().isdigit())
+    return [f for i, f in enumerate(factors) if i not in remove_indices]
+
+
+def ask_questions(factors):
+    print("\nSurvey Phase")
+    print("You can answer as many questions as you want.")
+    print("Type 'done' when finished.\n")
+
+    responses = []
+
+    while True:
+        question = input("Enter a question (or 'done'): ").strip()
+        if question.lower() == "done":
+            break
+
+        factor = random.choice(factors)
+
+        print(f"Assigned factor: {factor}")
+        print("Rate your situation from 0.0 (very poor) to 1.0 (excellent)")
+
+        while True:
+            try:
+                score = float(input("Score: "))
+                if 0.0 <= score <= 1.0:
+                    break
+            except ValueError:
+                pass
+            print("Invalid input. Enter a number between 0 and 1.")
+
+        responses.append({
+            "question": question,
+            "factor": factor,
+            "score": score
+        })
+
+    return responses
+
+
+def aggregate_factors(responses):
+    factor_scores = {}
+
+    for r in responses:
+        factor = r["factor"]
+        factor_scores.setdefault(factor, []).append(r["score"])
+
+    return {
+        f: sum(scores) / len(scores)
+        for f, scores in factor_scores.items()
+    }
+
+
+def calculate_probability(factor_scores):
+    if not factor_scores:
+        return 0.0
+
+    weights = {}
+    total_weight = 0
+
+    for f in factor_scores:
+        w = random.uniform(0.8, 1.2)
+        weights[f] = w
+        total_weight += w
+
+    probability = sum(
+        factor_scores[f] * weights[f]
+        for f in factor_scores
+    ) / total_weight
+
+    return round(probability, 4)
+
+
+def improvement_insights(factor_scores):
+    weakest = sorted(factor_scores.items(), key=lambda x: x[1])[:3]
+    insights = []
+
+    for factor, score in weakest:
+        potential_gain = round((1.0 - score) * 0.15, 3)
+        insights.append((factor, potential_gain))
+
+    return insights
+
+
+def save_run(data):
+    history = []
+
+    if os.path.exists(HISTORY_FILE):
+        with open(HISTORY_FILE, "r") as f:
+            history = json.load(f)
+
+    history.append(data)
+
+    with open(HISTORY_FILE, "w") as f:
+        json.dump(history, f, indent=2)
+
+
+def main():
+    clear()
+    goal = get_goal()
+    clear()
+
+    factors = generate_factors(goal)
+    factors = choose_factors(factors)
+
+    clear()
+    responses = ask_questions(factors)
+
+    clear()
+    factor_scores = aggregate_factors(responses)
+    success_prob = calculate_probability(factor_scores)
+    failure_prob = round(1 - success_prob, 4)
+
+    print("RESULTS\n")
+    print(f"Goal: {goal}\n")
+    print(f"Probability of Success: {success_prob * 100:.2f}%")
+    print(f"Probability of Failure: {failure_prob * 100:.2f}%\n")
+
+    print("Factor Breakdown:")
+    for f, s in factor_scores.items():
+        print(f"- {f}: {round(s, 3)}")
+
+    print("\nTop Improvement Opportunities:")
+    for f, gain in improvement_insights(factor_scores):
+        print(f"- Improving '{f}' could increase success probability by ~{gain * 100:.1f}%")
+
+    run_data = {
+        "timestamp": datetime.datetime.now().isoformat(),
+        "goal": goal,
+        "success_probability": success_prob,
+        "failure_probability": failure_prob,
+        "factor_scores": factor_scores
+    }
+
+    save_run(run_data)
+
+    print("\nRun saved to history.")
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()
